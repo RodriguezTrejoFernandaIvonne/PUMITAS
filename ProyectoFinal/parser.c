@@ -75,7 +75,9 @@ bool parser_analizar_linea(const Token *tokens, int num_tokens, uint32_t num_lin
 
     // Omitir directivas como BITS 32 para análisis de instrucciones
     if (tokens[idx].tipo == TOKEN_DIRECTIVA) {
-        if (strcasecmp(tokens[idx].lexema, "BITS") == 0) {
+        char dir_temp[32];
+        pasar_a_mayusculas(dir_temp, tokens[idx].lexema, sizeof(dir_temp));
+        if (strcmp(dir_temp, "BITS") == 0) {
             strncpy(out_instruccion->mnemonico, "BITS", sizeof(out_instruccion->mnemonico) - 1);
             if (num_tokens > 1) {
                 clasificar_operando(tokens[1].lexema, &out_instruccion->operandos[0]);
