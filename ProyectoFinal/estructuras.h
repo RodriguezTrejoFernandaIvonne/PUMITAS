@@ -1,6 +1,5 @@
 //DEFINICIÓN DE ESTRUCTURAS
 #ifndef ESTRUCTURAS_H
-#ifndef ESTRUCTURAS_H
 #define ESTRUCTURAS_H
 
 #include <stdint.h>
