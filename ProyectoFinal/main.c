@@ -1,113 +1,75 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdint.h>
-#include "estructuras.h"
 #include "lector.h"
 #include "lexer.h"
+#include "estructuras.h"
 #include "parser.h"
 #include "encoder.h"
 
-static void procesar_linea(const Token *tokens, int num_tokens, uint32_t num_linea) {
+/* Punto de entrada principal: integra lectura, analisis lexico, sintactico y codificacion */
+int main(int argc, char *argv[]) {
+    const char *ruta = (argc > 1) ? argv[1] : "prueba_etapa4.asm";
+    LectorArchivo lector;
+    DiccionarioC dic;
+
+    /* Inicializar catalogo de mnemonicos, registros y directivas */
+    inicializar_diccionario(&dic);
+
+    if (!abrir_archivo_fuente(ruta, &lector)) {
+        return EXIT_FAILURE;
+    }
+
+    LineaFuente linea;
+    TokensLinea tokens_linea;
     Instruccion inst;
     CodigoMaquina hex;
 
-    printf("\n--- Procesando Linea %u ---\n", (unsigned)num_linea);
-    fflush(stdout);
+    printf("=========================================================\n");
+    printf("   PROYECTO PUMITAS - ETAPA 4: PARSER & ENCODER IA-32   \n");
+    printf("=========================================================\n");
 
-    if (!parser_analizar_linea(tokens, num_tokens, num_linea, &inst)) {
-        return; // Error sintactico reportado en stderr por el parser
-    }
-
-    if (strcmp(inst.mnemonico, "BITS") == 0) {
-        printf("[AST] Directiva: BITS %s\n",
-               inst.cantidadOperandos > 0 ? inst.operandos[0].valor : "");
-        return;
-    }
-
-    printf("[AST] Mnemonico: %s | Operandos (%u): ",
-           inst.mnemonico, (unsigned)inst.cantidadOperandos);
-    for (uint8_t i = 0; i < inst.cantidadOperandos; i++) {
-        printf("[%s (Tipo:%d)] ", inst.operandos[i].valor, (int)inst.operandos[i].tipo);
-    }
-    printf("\n");
-    fflush(stdout);
-
-    if (encoder_codificar_instruccion(&inst, &hex)) {
-        printf("[HEX] Codigo Maquina (%u bytes): ", (unsigned)hex.longitud);
-        for (uint8_t i = 0; i < hex.longitud; i++) {
-            printf("%02X", hex.bytes[i]);
-            if (i + 1 < hex.longitud) {
-                putchar(' ');
-            }
-        }
-        printf("\n");
-    }
-}
-
-int main(int argc, char *argv[]) {
-    if (argc < 2) {
-        fprintf(stderr, "Uso: %s <archivo.asm>\n", argv[0]);
-        return EXIT_FAILURE;
-    }
-
-    const char *ruta = argv[1];
-    ArchivoFuente archivo = {0};
-
-    if (!cargar_archivo_fuente(ruta, &archivo)) {
-        fprintf(stderr, "[ERROR] No se pudo cargar el archivo '%s'\n", ruta);
-        return EXIT_FAILURE;
-    }
-
-    printf("=====================================================\n");
-    printf("  PROYECTO PUMITAS - ETAPA 4: PARSER & ENCODER IA-32\n");
-    printf("  Archivo: %s\n", ruta);
-    printf("=====================================================\n");
-
-    for (size_t i = 0; i < archivo.cantidad; i++) {
-        ListaTokens tokens_linea;
-        inicializar_lista_tokens(&tokens_linea);
-
-        if (!analizar_linea(&archivo.lineas[i], &tokens_linea)) {
-            fprintf(stderr, "[ERROR LEXICO] Linea %zu: fallo al tokenizar la linea\n",
-                    archivo.lineas[i].numeroLinea);
-            liberar_lista_tokens(&tokens_linea);
-            continue;
-        }
-
-        if (tokens_linea.cantidad == 0) {
-            liberar_lista_tokens(&tokens_linea);
-            continue;
-        }
-
-        // Filtrar comentarios y fines de linea antes de pasar los tokens al parser
-        Token *filtrados = malloc(tokens_linea.cantidad * sizeof(Token));
-        if (!filtrados) {
-            fprintf(stderr, "[ERROR] Memoria insuficiente al procesar la linea %zu\n",
-                    archivo.lineas[i].numeroLinea);
-            liberar_lista_tokens(&tokens_linea);
-            liberar_archivo_fuente(&archivo);
-            return EXIT_FAILURE;
-        }
-
-        int num_filtrados = 0;
-        for (size_t j = 0; j < tokens_linea.cantidad; j++) {
-            TipoToken tipo = tokens_linea.datos[j].tipo;
-            if (tipo == TOKEN_COMENTARIO || tipo == TOKEN_FIN_LINEA) {
+    /* Procesar el archivo fuente linea por linea */
+    while (leer_siguiente_linea(&lector, &linea)) {
+        if (analizar_linea(&linea, &dic, &tokens_linea)) {
+            // Omitir lineas vacias o que unicamente contienen comentarios
+            if (tokens_linea.cantidad == 0 ||
+                tokens_linea.tokens[0].tipo == TOKEN_FIN_LINEA ||
+                tokens_linea.tokens[0].tipo == TOKEN_COMENTARIO) {
+                liberar_tokens_linea(&tokens_linea);
                 continue;
             }
-            filtrados[num_filtrados++] = tokens_linea.datos[j];
-        }
 
-        if (num_filtrados > 0) {
-            procesar_linea(filtrados, num_filtrados,
-                           (uint32_t)archivo.lineas[i].numeroLinea);
-        }
+            printf("\n--- Procesando Linea %zu: %s ---\n", linea.numeroLinea, linea.contenido);
 
-        free(filtrados);
-        liberar_lista_tokens(&tokens_linea);
+            /* Fase 3: Analisis sintactico y construccion de la instruccion */
+            if (parser_analizar_linea(tokens_linea.tokens, (int)tokens_linea.cantidad, (uint32_t)linea.numeroLinea, &inst)) {
+                if (strcmp(inst.mnemonico, "BITS") == 0) {
+                    printf("[AST] Directiva: BITS %s\n", inst.operandos[0].valor);
+                } else {
+                    // Imprimir arbol de sintaxis abstracta simplificado
+                    printf("[AST] Mnemonico: %s | Operandos (%u): ", inst.mnemonico, inst.cantidadOperandos);
+                    for (int i = 0; i < inst.cantidadOperandos; i++) {
+                        printf("[%s (Tipo:%d)] ", inst.operandos[i].valor, inst.operandos[i].tipo);
+                    }
+                    printf("\n");
+
+                    /* Fase 4: Codificacion a codigo maquina hexadecimal IA-32 */
+                    if (encoder_codificar_instruccion(&inst, &hex)) {
+                        printf("[HEX] Codigo Maquina (%u bytes): ", hex.longitud);
+                        for (int i = 0; i < hex.longitud; i++) {
+                            printf("%02X ", hex.bytes[i]);
+                        }
+                        printf("\n");
+                    }
+                }
+            }
+
+            // Liberar memoria dinamica de los lexemas de la linea actual
+            liberar_tokens_linea(&tokens_linea);
+        }
     }
 
-    liberar_archivo_fuente(&archivo);
+    cerrar_archivo_fuente(&lector);
     return EXIT_SUCCESS;
 }
