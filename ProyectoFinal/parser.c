@@ -22,10 +22,28 @@ static bool es_registro_valido_32(const char *cad) {
     return false;
 }
 
-/* Verifica si la cadena representa un numero entero valido */
+//NUEVO: Verifica si el mnemónico es una instrucción de salto
+static bool es_mnemonico_salto(const char *mnem) {
+    const char *saltos[] = {"JMP", "JE", "JNE", "JG", "JL", "JGE", "JLE", "JZ", "JNZ"};
+    for (size_t i = 0; i < sizeof(saltos) / sizeof(saltos[0]); i++) {
+        if (strcmp(mnem, saltos[i]) == 0) return true;
+    }
+    return false;
+}
+
+//NUEVO: Se agregó una nueva condicion if
 static bool es_numero(const char *cad) {
     if (*cad == '-' || *cad == '+') cad++;
     if (!*cad) return false;
+    if (cad[0] == '0' && (cad[1] == 'x' || cad[1] == 'X')) {
+        cad += 2;
+        if (!*cad) return false;
+        while (*cad) {
+            if (!isxdigit((unsigned char)*cad)) return false;
+            cad++;
+        }
+        return true;
+    }
     while (*cad) {
         if (!isdigit((unsigned char)*cad)) return false;
         cad++;
@@ -66,7 +84,7 @@ static bool clasificar_operando(const char *lexema, Operando *op) {
     }
 
     // Operando de tipo etiqueta o identificador
-    if (isalpha((unsigned char)lexema[0]) || lexema[0] == '_') {
+    if (isalpha((unsigned char)lexema[0]) || lexema[0] == '_' || lexema[0] == '.') {
         op->tipo = OPERANDO_ETIQUETA;
         strncpy(op->valor, lexema, sizeof(op->valor) - 1);
         op->valor[sizeof(op->valor) - 1] = '\0';
@@ -90,6 +108,25 @@ bool parser_analizar_linea(const Token *tokens, int num_tokens, uint32_t num_lin
     out_instruccion->numeroLinea = num_linea;
 
     int idx = 0;
+
+    //NUEVO: Se añade soporte para etiquetas al inicio de la linea
+    size_t len0 = strlen(tokens[idx].lexema);
+
+    if (tokens[idx].tipo == TOKEN_IDENTIFICADOR && len0 > 1 && tokens[idx].lexema[len0 - 1] == ':') {
+        size_t nombre_len = len0 - 1;
+        if (nombre_len >= sizeof(out_instruccion->etiqueta)) {
+            nombre_len = sizeof(out_instruccion->etiqueta) - 1;
+        }
+        memcpy(out_instruccion->etiqueta, tokens[idx].lexema, nombre_len);
+        out_instruccion->etiqueta[nombre_len] = '\0';
+        out_instruccion->tieneEtiqueta = true;
+        idx++;
+
+        // Si la linea solo contenia la etiqueta, terminamos con exito
+        if (idx >= num_tokens) {
+            return true;
+        }
+    }
 
     /* Omitir directivas como BITS 32 para el analisis de instrucciones */
     if (tokens[idx].tipo == TOKEN_DIRECTIVA) {
@@ -121,6 +158,46 @@ bool parser_analizar_linea(const Token *tokens, int num_tokens, uint32_t num_lin
                 num_linea, out_instruccion->mnemonico);
         return false;
     }
+
+    //NUEVO: Caso especial: instrucciones de salto (JMP, JE, JNE, JG, JL, etc.)
+    if (es_mnemonico_salto(out_instruccion->mnemonico)) {
+        uint8_t tamano_salto = 32; // rel32 por defecto
+        char mod_temp[32];
+        pasar_a_mayusculas(mod_temp, tokens[idx].lexema, sizeof(mod_temp));
+
+        if (strcmp(mod_temp, "SHORT") == 0) {
+            tamano_salto = 8;
+            idx++;
+        } else if (strcmp(mod_temp, "NEAR") == 0) {
+            tamano_salto = 32;
+            idx++;
+        }
+
+        if (idx >= num_tokens) {
+            fprintf(stderr, "[ERROR SINTACTICO] Linea %u: Falta etiqueta destino en '%s'\n",
+                    num_linea, out_instruccion->mnemonico);
+            return false;
+        }
+
+        if (!clasificar_operando(tokens[idx].lexema, &out_instruccion->operandos[0]) ||
+            out_instruccion->operandos[0].tipo != OPERANDO_ETIQUETA) {
+            fprintf(stderr, "[ERROR SINTACTICO] Linea %u: Se esperaba etiqueta destino en '%s', se encontro '%s'\n",
+                    num_linea, out_instruccion->mnemonico, tokens[idx].lexema);
+            return false;
+        }
+
+        out_instruccion->operandos[0].tamano_bits = tamano_salto;
+        out_instruccion->cantidadOperandos = 1;
+        idx++;
+
+        if (idx < num_tokens) {
+            fprintf(stderr, "[ERROR SINTACTICO] Linea %u: Tokens sobrantes al final del salto ('%s')\n",
+                    num_linea, tokens[idx].lexema);
+            return false;
+        }
+        return true;
+    }
+
 
     /* Procesamiento del primer operando (destino) */
     if (tokens[idx].tipo == TOKEN_CORCHETE_ABRE) {
