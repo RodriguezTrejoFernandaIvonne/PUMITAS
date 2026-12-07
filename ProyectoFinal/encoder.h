@@ -1,5 +1,5 @@
-#ifndef CODIFICADOR_H
-#define CODIFICADOR_H
+#ifndef ENCODER_H
+#define ENCODER_H
 
 #include <stdbool.h>
 #include <stddef.h>
