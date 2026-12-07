@@ -56,7 +56,7 @@ bool encoder_codificar_instruccion(const Instruccion *inst, CodigoMaquina *out_c
         int reg_src = obtener_codigo_registro(inst->operandos[1].valor);
         if (reg_dst == -1 || reg_src == -1) return false;
 
-        uint8_t mod = 0b11;
+        uint8_t mod = 0x03;
         uint8_t modrm = (mod << 6) | ((reg_src & 0x07) << 3) | (reg_dst & 0x07);
 
         out_codigo->bytes[0] = 0x89;
@@ -75,7 +75,7 @@ bool encoder_codificar_instruccion(const Instruccion *inst, CodigoMaquina *out_c
         int reg_src = obtener_codigo_registro(inst->operandos[1].valor);
         if (reg_dst == -1 || reg_src == -1) return false;
 
-        uint8_t mod = 0b11;
+        uint8_t mod = 0x03;
         uint8_t modrm = (mod << 6) | ((reg_src & 0x07) << 3) | (reg_dst & 0x07);
 
         out_codigo->bytes[0] = 0x01;
@@ -94,7 +94,7 @@ bool encoder_codificar_instruccion(const Instruccion *inst, CodigoMaquina *out_c
         int reg_src = obtener_codigo_registro(inst->operandos[1].valor);
         if (reg_dst == -1 || reg_src == -1) return false;
 
-        uint8_t mod = 0b11;
+        uint8_t mod = 0x03;
         uint8_t modrm = (mod << 6) | ((reg_src & 0x07) << 3) | (reg_dst & 0x07);
 
         out_codigo->bytes[0] = 0x29;
