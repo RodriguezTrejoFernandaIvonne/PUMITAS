@@ -137,7 +137,7 @@ bool parser_analizar_linea(const Token *tokens, int num_tokens, uint32_t num_lin
             strncat(mem_buf, tokens[idx].lexema, sizeof(mem_buf) - strlen(mem_buf) - 1);
             idx++;
         }
-        if (!cerrado) {
+        if (!cerrado || strlen(mem_buf) <= 2) {
             fprintf(stderr, "[ERROR SINTACTICO] Linea %u: Corchete '[' sin cerrar\n", num_linea);
             return false;
         }
