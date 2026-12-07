@@ -20,6 +20,9 @@ typedef enum {
     TOKEN_COMENTARIO,
     TOKEN_FIN_LINEA,
     TOKEN_DESCONOCIDO
+    TOKEN_SEPARADOR
+    TOKEN_PALABRA_RESERVADA
+    TOKEN_INSTRUCCION
 } TipoToken;
 
 typedef struct {
