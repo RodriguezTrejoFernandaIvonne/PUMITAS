@@ -151,7 +151,16 @@ bool parser_analizar_linea(const Token *tokens, int num_tokens, uint32_t num_lin
     }
     out_instruccion->cantidadOperandos = 1;
 
-    if (idx >= num_tokens) return true;
+    if (idx >= num_tokens) {
+    if (strcmp(out_instruccion->mnemonico, "MOV") == 0 ||
+        strcmp(out_instruccion->mnemonico, "ADD") == 0 ||
+        strcmp(out_instruccion->mnemonico, "SUB") == 0) {
+        fprintf(stderr, "[ERROR SINTACTICO] Linea %u: La instruccion '%s' requiere 2 operandos\n",
+                num_linea, out_instruccion->mnemonico);
+        return false;
+    }
+    return true;
+}
 
     /* Procesamiento del segundo operando (fuente) separado por coma */
     if (tokens[idx].tipo == TOKEN_COMA) {
