@@ -35,7 +35,7 @@ bool encoder_codificar_instruccion(const Instruccion *inst, CodigoMaquina *out_c
         int reg_dst = obtener_codigo_registro(inst->operandos[0].valor);
         if (reg_dst == -1) return false;
 
-        uint32_t inm = (uint32_t)atoi(inst->operandos[1].valor);
+        uint32_t inm = (uint32_t)strtoul(inst->operandos[1].valor, NULL, 0)
 
         out_codigo->bytes[0] = (uint8_t)(0xB8 + reg_dst);
         out_codigo->bytes[1] = (uint8_t)(inm & 0xFF);
