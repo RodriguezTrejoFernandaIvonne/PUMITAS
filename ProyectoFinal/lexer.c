@@ -35,8 +35,12 @@ void inicializar_diccionario(DiccionarioC *dic) {
     if (dic == NULL) return;
     dic->total = 0;
 
-    const char *mnemonicos[] = {"MOV", "ADD", "SUB", "CMP", "JMP"};
-    for (size_t i = 0; i < 5; i++) {
+    const char *mnemonicos[] = {
+        "MOV", "ADD", "SUB", "CMP",
+        "JMP", "JE", "JNE", "JG", "JL", "JGE", "JLE", "JZ", "JNZ"
+    };
+    size_t num_mnem = sizeof(mnemonicos) / sizeof(mnemonicos[0]);
+    for (size_t i = 0; i < num_mnem; i++) {
         agregar_entrada_dic(dic, mnemonicos[i], TOKEN_MNEMONICO);
     }
 
