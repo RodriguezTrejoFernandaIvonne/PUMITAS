@@ -4,12 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
-#define comparar_sin_mayus _stricmp
-#else
-#include <strings.h>
-#define comparar_sin_mayus strcasecmp
-#endif
+static int comparar_sin_mayus(const char *a, const char *b) {
+    while (*a && *b) {
+        int diff = toupper((unsigned char)*a) - toupper((unsigned char)*b);
+        if (diff != 0) return diff;
+        a++;
+        b++;
+    }
+    return toupper((unsigned char)*a) - toupper((unsigned char)*b);
+}
 
 static char *crear_lexema(const char *inicio, size_t longitud) {
     char *copia = (char *)malloc(longitud + 1);
@@ -32,8 +35,12 @@ void inicializar_diccionario(DiccionarioC *dic) {
     if (dic == NULL) return;
     dic->total = 0;
 
-    const char *mnemonicos[] = {"MOV", "ADD", "SUB", "CMP", "JMP"};
-    for (size_t i = 0; i < 5; i++) {
+    const char *mnemonicos[] = {
+        "MOV", "ADD", "SUB", "CMP",
+        "JMP", "JE", "JNE", "JG", "JL", "JGE", "JLE", "JZ", "JNZ"
+    };
+    size_t num_mnem = sizeof(mnemonicos) / sizeof(mnemonicos[0]);
+    for (size_t i = 0; i < num_mnem; i++) {
         agregar_entrada_dic(dic, mnemonicos[i], TOKEN_MNEMONICO);
     }
 
