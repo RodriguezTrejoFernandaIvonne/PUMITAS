@@ -41,7 +41,7 @@ int main(int argc, char *argv[]) {
             }
 
             printf("\n--- Procesando Linea %zu: %s ---\n", linea.numeroLinea, linea.contenido);
-
+            fflush(stdout);
             /* Fase 3: Analisis sintactico y construccion de la instruccion */
             if (parser_analizar_linea(tokens_linea.tokens, (int)tokens_linea.cantidad, (uint32_t)linea.numeroLinea, &inst)) {
                 if (strcmp(inst.mnemonico, "BITS") == 0) {
